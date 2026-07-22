@@ -1,16 +1,3 @@
-"""
-================================================================================
-Healthcare System Stress Intelligence — Full Pipeline with Required Outputs
---------------------------------------------------------------------------------
-Adds to the base pipeline:
-  1. Healthcare System Stress Score (0-100, per country)
-  2. Healthcare Stress Classification (Low/Medium/High) — already built
-  3. Healthcare Region Clusters (KMeans on event-pattern features)
-  4. Feature Importance (already built, reported per theme too)
-  5. Healthcare Trend Analysis (direction, recovery, seasonality)
-  6. Business & Policy Insights (auto-generated narrative answers)
-================================================================================
-"""
 
 import warnings
 import numpy as np
@@ -44,20 +31,16 @@ COUNTRY_STANDARDIZATION = {
     "Democratic Republic of Congo": "DR Congo",
 }
 
-
-# ==============================================================================
 # 1. LOAD
-# ==============================================================================
+
 
 def load_data(path: str) -> pd.DataFrame:
     df = pd.read_csv(path)
     print(f"[load] Loaded {len(df)} rows, {df.shape[1]} columns from {path}")
     return df
 
-
-# ==============================================================================
 # 2. PREPROCESSING
-# ==============================================================================
+
 
 class Preprocessor:
     def __init__(self, df: pd.DataFrame):
@@ -128,9 +111,7 @@ class Preprocessor:
         self._theme_encoder = le
 
 
-# ==============================================================================
 # 3. FEATURE ENGINEERING
-# ==============================================================================
 
 class FeatureEngineer:
     def __init__(self, df: pd.DataFrame):
@@ -176,25 +157,9 @@ class FeatureEngineer:
         return panel
 
 
-# ==============================================================================
 # 4. STRESS SCORE (0-100) + CLASSIFICATION
-# ==============================================================================
 
 class StressLabeler:
-    """
-    Produces two outputs required by the spec:
-      (a) a continuous 0-100 Healthcare System Stress Score per country
-      (b) a Low/Medium/High classification derived from that same score
-
-    Score construction:
-      1. Build a weighted composite of z-scored stress indicators
-         (same indicators as before: sustained frequency, emergency ratio,
-         negative tone, growth rate).
-      2. Min-max rescale the composite to 0-100 so it matches the expected
-         output format (e.g. "Country A: 91").
-      3. Classify into Low/Medium/High using tertiles of the SAME score,
-         so the score and the label are always consistent with each other.
-    """
 
     DEFAULT_WEIGHTS = {
         "rolling_event_freq_3m": 0.35,
@@ -234,12 +199,7 @@ class StressLabeler:
 
     @staticmethod
     def country_level_score(panel: pd.DataFrame) -> pd.DataFrame:
-        """
-        OUTPUT 1: Healthcare System Stress Score per country.
-        Averages the country-month score across all observed months, then
-        re-expresses on a clean 0-100 scale for direct reporting, matching
-        the exact example format in the spec (Country / Score).
-        """
+        
         country_avg = (
             panel.groupby("country")["healthcare_stress_score"]
             .mean()
@@ -259,10 +219,8 @@ class StressLabeler:
         print(result.to_string(index=False))
         return result
 
-
-# ==============================================================================
 # 5. CLASSIFICATION MODEL
-# ==============================================================================
+
 
 class StressModel:
     FEATURE_COLS = [
@@ -303,10 +261,7 @@ class StressModel:
         return clf, importances
 
     def predict_current_classification(self):
-        """
-        OUTPUT 2 (final table): latest available classification per country,
-        i.e. the most recent country-month's predicted Low/Medium/High.
-        """
+        
         latest = (
             self.panel.sort_values(["country", "year", "month"])
             .groupby("country").tail(1)
@@ -320,11 +275,7 @@ class StressModel:
         return latest
 
     def print_feature_importance(self):
-        """
-        OUTPUT 4: Feature Importance — which variables drive stress most.
-        Maps engineered feature names to spec's example categories for
-        readability in the report.
-        """
+        
         label_map = {
             "emergency_ratio": "Disease outbreak / emergency-event frequency",
             "event_frequency": "Overall healthcare event volume (hospital/system activity)",
@@ -347,19 +298,9 @@ class StressModel:
         return table
 
 
-# ==============================================================================
 # 6. CLUSTERING — Healthcare Region Clusters
-# ==============================================================================
 
 class RegionClusterer:
-    """
-    OUTPUT 3: groups countries with similar healthcare event PATTERNS
-    (not just similar stress level) using KMeans on country-level
-    aggregated behavioral features. This answers a different question than
-    the stress score: two countries can have the same stress score for very
-    different underlying reasons (e.g. one driven by outbreak frequency,
-    another by chronic low-tone reporting) — clustering surfaces that.
-    """
 
     CLUSTER_FEATURES = [
         "event_frequency", "emergency_ratio", "reporting_intensity",
@@ -406,24 +347,9 @@ class RegionClusterer:
         return result, profile
 
 
-# ==============================================================================
 # 7. TREND ANALYSIS
-# ==============================================================================
 
 class TrendAnalyzer:
-    """
-    OUTPUT 5: how stress changes over time, per country.
-    - Trend direction: linear slope of stress score vs. time (increasing /
-      decreasing / stable).
-      converted from the (Year, Month) fields already produced in
-      preprocessing rather than re-parsing dates.
-    - Recovery flag: stress score fell for at least the last 2 consecutive
-      periods after previously rising — a simple, explainable rule rather
-      than a hidden threshold.
-    - Seasonality: average event frequency by calendar month across all
-      countries, to surface recurring seasonal healthcare patterns
-      (e.g. respiratory-season spikes).
-    """
 
     def __init__(self, panel: pd.DataFrame):
         self.panel = panel.copy()
@@ -472,17 +398,10 @@ class TrendAnalyzer:
         return seasonal
 
 
-# ==============================================================================
 # 8. BUSINESS & POLICY INSIGHTS
-# ==============================================================================
 
 class InsightsGenerator:
-    """
-    OUTPUT 6: auto-generates narrative answers to the specified business
-    questions, grounded directly in the numeric outputs above (no answer
-    here is asserted without a corresponding table backing it).
-    """
-
+   
     def __init__(self, country_scores, classification, feature_importance,
                  trends, clean_df):
         self.country_scores = country_scores
@@ -529,9 +448,7 @@ class InsightsGenerator:
         }
 
 
-# ==============================================================================
-# MAIN PIPELINE
-# ==============================================================================
+# MAIN 
 
 def run_pipeline(input_file: str = INPUT_FILE):
     print("=" * 80); print("STEP 1: LOAD"); print("=" * 80)
